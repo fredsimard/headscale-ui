@@ -104,7 +104,14 @@ app.use(function locals(req, res, next) {
     if (!val) return '—';
     var d = new Date(val);
     if (isNaN(d.getTime()) || d.getFullYear() <= 1970) return '—';
-    if (prefs.dateFormat === 'relative') return relativeDate(d);
+    if (prefs.dateFormat === 'relative') {
+      // relativeDate only handles past — future dates fall back to long format
+      if (d.getTime() > Date.now()) {
+        var longOpts = Object.assign({}, DATE_STYLES.long, { hour12: prefs.timeFormat !== '24h', timeZone: tz });
+        return d.toLocaleString(undefined, longOpts);
+      }
+      return relativeDate(d);
+    }
     return d.toLocaleString(undefined, opts);
   };
 

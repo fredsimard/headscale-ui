@@ -135,8 +135,8 @@ exports.createPreAuthKey = function(userId, opts, callback) {
   apiRequest('POST', '/preauthkey', body, callback);
 };
 
-exports.expirePreAuthKey = function(key, callback) {
-  apiRequest('POST', '/preauthkey/expire', { key: key }, callback);
+exports.expirePreAuthKey = function(keyId, callback) {
+  apiRequest('POST', '/preauthkey/expire', { key: String(keyId) }, callback);
 };
 
 // Policy

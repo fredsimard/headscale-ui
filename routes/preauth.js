@@ -89,7 +89,12 @@ router.post('/create', function(req, res) {
   }, function(err, data) {
     if (err) return res.redirect('/preauth?user=' + encodeURIComponent(user) + '&error=' + encodeURIComponent(err.message));
 
-    var newKey = (data && data.preAuthKey && data.preAuthKey.key) || '';
+    // Handle both response shapes: { preAuthKey: { key: ... } } and { key: ... }
+    var newKey = '';
+    if (data) {
+      if (data.preAuthKey && data.preAuthKey.key) newKey = data.preAuthKey.key;
+      else if (data.key) newKey = data.key;
+    }
     req.session.newKey = newKey;
     req.session.save(function() {
       res.redirect('/preauth?user=' + encodeURIComponent(user) + '&success=Pre-auth key created.');
@@ -99,7 +104,7 @@ router.post('/create', function(req, res) {
 
 router.post('/expire', function(req, res) {
   var user = req.body.user || '';
-  api.expirePreAuthKey(req.body.key, function(err) {
+  api.expirePreAuthKey(req.body.keyId, function(err) {
     if (err) return res.redirect('/preauth?user=' + encodeURIComponent(user) + '&error=' + encodeURIComponent(err.message));
     res.redirect('/preauth?user=' + encodeURIComponent(user) + '&success=Key expired.');
   });

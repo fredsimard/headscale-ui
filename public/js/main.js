@@ -134,16 +134,16 @@ if (createKeyUser) {
   syncCreateKeyUserId(); // sync on page load
 }
 
-// Pre-auth keys — copy key button
-document.querySelectorAll('.copy-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    copyText(btn.dataset.key).then(function() {
-      var icon = btn.querySelector('i');
-      icon.className = 'bi bi-check';
-      setTimeout(function() { icon.className = 'bi bi-clipboard'; }, 1500);
-    });
+// Pre-auth keys — expire confirmation modal
+var expireModal = document.getElementById('expireModal');
+if (expireModal) {
+  expireModal.addEventListener('show.bs.modal', function(e) {
+    var btn = e.relatedTarget;
+    this.querySelector('#expireUser').value = btn.dataset.user || '';
+    this.querySelector('#expireKeyId').value = btn.dataset.keyId || '';
+    this.querySelector('#expireKeyLabel').textContent = 'Key: ' + (btn.dataset.keyPrefix || '') + '…';
   });
-});
+}
 
 // Sortable tables — click any labelled <th> to sort asc/desc
 document.querySelectorAll('table[data-sortable]').forEach(function(table) {
