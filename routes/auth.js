@@ -1,5 +1,6 @@
 var express = require('express');
 var bcrypt = require('bcryptjs');
+var prefsStore = require('../prefs-store');
 
 var router = express.Router();
 
@@ -8,6 +9,10 @@ var loginAttempts = {};
 var WINDOW_MS = 15 * 60 * 1000;
 var MAX_ATTEMPTS = 10;
 
+/**
+ * Limits login attempts per IP address.
+ * @param req Request. @param res Response. @param next Continuation.
+ */
 function loginLimiter(req, res, next) {
   var ip = req.ip || req.connection.remoteAddress;
   var now = Date.now();
@@ -19,17 +24,17 @@ function loginLimiter(req, res, next) {
   loginAttempts[ip].count++;
 
   if (loginAttempts[ip].count > MAX_ATTEMPTS) {
-    return res.status(429).render('login', {
-      title: 'Login',
-      error: 'Too many login attempts. Try again in 15 minutes.',
-    });
+    return res.status(429).json({ error: 'Too many login attempts. Try again in 15 minutes.' });
   }
   next();
 }
 
-router.get('/login', function(req, res) {
-  if (req.session.user) return res.redirect('/');
-  res.render('login', { title: 'Login', error: null });
+// Public: who is signed in, plus the theme so the sign-in screen matches
+router.get('/session', function(req, res) {
+  res.json({
+    user: (req.session && req.session.user) || null,
+    theme: prefsStore.get('theme'),
+  });
 });
 
 router.post('/login', loginLimiter, function(req, res) {
@@ -39,33 +44,29 @@ router.post('/login', loginLimiter, function(req, res) {
   var adminHash = process.env.ADMIN_PASSWORD_HASH || '';
 
   if (!adminHash) {
-    return res.render('login', {
-      title: 'Login',
-      error: 'Admin password not configured. Set ADMIN_PASSWORD_HASH in .env',
-    });
+    return res.status(500).json({ error: 'Admin password not configured. Set ADMIN_PASSWORD_HASH in .env' });
   }
 
-  if (username !== adminUser) {
-    return res.render('login', { title: 'Login', error: 'Invalid credentials.' });
+  // 403 rather than 401: 401 is reserved for "your session has ended"
+  if (username !== adminUser || typeof password !== 'string') {
+    return res.status(403).json({ error: 'Invalid credentials.' });
   }
 
   bcrypt.compare(password, adminHash, function(err, valid) {
     if (err || !valid) {
-      return res.render('login', { title: 'Login', error: 'Invalid credentials.' });
+      return res.status(403).json({ error: 'Invalid credentials.' });
     }
 
     req.session.regenerate(function(err) {
-      if (err) {
-        return res.render('login', { title: 'Login', error: 'Session error.' });
-      }
+      if (err) return res.status(500).json({ error: 'Session error.' });
       req.session.user = { username: adminUser };
-      req.session.save(function() { res.redirect('/'); });
+      req.session.save(function() { res.json({ user: req.session.user }); });
     });
   });
 });
 
 router.post('/logout', function(req, res) {
-  req.session.destroy(function() { res.redirect('/login'); });
+  req.session.destroy(function() { res.json({ ok: true }); });
 });
 
 module.exports = router;

@@ -1,38 +1,23 @@
 var express = require('express');
 var api = require('../headscale-api');
+var respond = require('./respond');
 
 var router = express.Router();
 
 router.get('/', function(req, res) {
-  api.listUsers(function(err, users) {
-    res.render('users', {
-      title: 'Users',
-      users: users || [],
-      error: err ? err.message : (req.query.error || null),
-      success: req.query.success || null,
-    });
-  });
+  api.listUsers(respond(res, function(users) { return { users: users }; }));
 });
 
-router.post('/create', function(req, res) {
-  api.createUser(req.body.name, function(err) {
-    if (err) return res.redirect('/users?error=' + encodeURIComponent(err.message));
-    res.redirect('/users?success=User created.');
-  });
+router.post('/', function(req, res) {
+  api.createUser(req.body.name, respond(res));
 });
 
-router.post('/rename', function(req, res) {
-  api.renameUser(req.body.id, req.body.newName, function(err) {
-    if (err) return res.redirect('/users?error=' + encodeURIComponent(err.message));
-    res.redirect('/users?success=' + encodeURIComponent('User renamed to ' + req.body.newName + '.'));
-  });
+router.post('/:id/rename', function(req, res) {
+  api.renameUser(req.params.id, req.body.newName, respond(res));
 });
 
-router.post('/delete', function(req, res) {
-  api.deleteUser(req.body.id, function(err) {
-    if (err) return res.redirect('/users?error=' + encodeURIComponent(err.message));
-    res.redirect('/users?success=User deleted.');
-  });
+router.delete('/:id', function(req, res) {
+  api.deleteUser(req.params.id, respond(res));
 });
 
 module.exports = router;

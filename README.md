@@ -5,9 +5,9 @@ A lightweight web interface for managing a [Headscale](https://github.com/juanfo
 ## Features
 
 - **Devices** — list, rename, delete nodes; register new devices by node key
-- **Users** — list, create, delete Headscale users
+- **Users** — list, create, rename, delete Headscale users
 - **Pre-Auth Keys** — create (reusable, ephemeral, custom expiry), list, and expire keys per user
-- Bootstrap 5 UI with responsive tables and card layouts
+- React UI with a neumorphic design, light and dark themes, responsive down to phone width
 - Session-based admin login with bcrypt and rate limiting
 - All Headscale API calls are server-side — the API key never reaches the browser
 
@@ -113,17 +113,18 @@ The UI will be available on port 3000, or through your reverse proxy/tunnel on y
 npm install
 cp .env.example .env
 # Edit .env with your local Headscale details and a password hash
-npm run dev
+npm run dev          # API server on :3000, auto-reloads
+npm run dev:client   # in a second terminal: UI on http://localhost:5173
 ```
 
-The dev server uses `--watch` for auto-reload on file changes.
+To run without the Vite dev server, use `npm run build && npm start` and open port 3000. The Docker image builds the client itself.
 
 ## Architecture
 
 ```mermaid
 graph LR
     Browser -->|HTTPS| CF[Cloudflare Tunnel / Caddy]
-    CF -->|HTTP :3000| UI[headscale-ui\nExpress/EJS]
+    CF -->|HTTP :3000| UI[headscale-ui\nReact + Express API]
     UI -->|HTTP :8443| HS[headscale\nREST API]
 ```
 
