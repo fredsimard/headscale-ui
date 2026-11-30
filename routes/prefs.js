@@ -3,45 +3,45 @@ var prefsStore = require('../prefs-store');
 
 var router = express.Router();
 
-var SERVER_TZ   = 'America/Toronto';
-var ALL_TZ      = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [SERVER_TZ];
+var SERVER_TZ    = 'America/Toronto';
+var ALL_TZ       = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [SERVER_TZ];
 var TIME_FORMATS = ['12h', '24h'];
 var DATE_FORMATS = ['long', 'medium', 'short', 'relative'];
 
-router.get('/', function(req, res) {
+/**
+ * Builds the preferences payload sent to the browser.
+ * @return Current preferences plus the available time zones.
+ */
+function payload() {
   var prefs = prefsStore.getAll();
-  res.render('prefs', {
-    title:          'Preferences',
-    serverTz:       SERVER_TZ,
-    allTimezones:   ALL_TZ,
-    currentTz:      prefs.timezone      || SERVER_TZ,
-    timeFormat:     prefs.timeFormat    || '12h',
-    dateFormat:     prefs.dateFormat    || 'medium',
-    headscaleFqdn:  prefs.headscaleFqdn || '',
-    success: req.query.success || null,
-    error:   null,
-  });
+  return {
+    prefs: {
+      timezone:      prefs.timezone      || SERVER_TZ,
+      timeFormat:    prefs.timeFormat    || '12h',
+      dateFormat:    prefs.dateFormat    || 'medium',
+      headscaleFqdn: prefs.headscaleFqdn || '',
+      theme:         prefs.theme         || 'light',
+    },
+    serverTz: SERVER_TZ,
+    timezones: ALL_TZ,
+  };
+}
+
+router.get('/', function(req, res) {
+  res.json(payload());
 });
 
-router.post('/', function(req, res) {
+// Partial update: only the fields present in the body change
+router.put('/', function(req, res) {
   var updates = {};
   var tz = req.body.timezone;
-  if (tz && ALL_TZ.includes(tz))                    updates.timezone   = tz;
-  if (TIME_FORMATS.includes(req.body.timeFormat))   updates.timeFormat = req.body.timeFormat;
-  if (DATE_FORMATS.includes(req.body.dateFormat))   updates.dateFormat = req.body.dateFormat;
-  var fqdn = (req.body.headscaleFqdn || '').trim();
-  updates.headscaleFqdn = fqdn;
+  if (tz && ALL_TZ.includes(tz))                  updates.timezone   = tz;
+  if (TIME_FORMATS.includes(req.body.timeFormat)) updates.timeFormat = req.body.timeFormat;
+  if (DATE_FORMATS.includes(req.body.dateFormat)) updates.dateFormat = req.body.dateFormat;
+  if (req.body.theme === 'dark' || req.body.theme === 'light') updates.theme = req.body.theme;
+  if (typeof req.body.headscaleFqdn === 'string') updates.headscaleFqdn = req.body.headscaleFqdn.trim();
   prefsStore.merge(updates);
-  res.redirect('/prefs?success=' + encodeURIComponent('Preferences saved.'));
-});
-
-// AJAX theme toggle — called by the dark mode button without a page reload
-router.post('/theme', function(req, res) {
-  var theme = req.body.theme;
-  if (theme === 'dark' || theme === 'light') {
-    prefsStore.set('theme', theme);
-  }
-  res.json({ ok: true, theme: prefsStore.get('theme') });
+  res.json(payload());
 });
 
 module.exports = router;

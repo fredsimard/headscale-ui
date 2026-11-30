@@ -5,8 +5,16 @@ var url = require('url');
 var BASE_URL = (process.env.HEADSCALE_URL || 'http://headscale:8080').replace(/\/+$/, '');
 var API_KEY = process.env.HEADSCALE_API_KEY || '';
 
-function apiRequest(method, apiPath, body, callback) {
-  var fullUrl = BASE_URL + '/api/v1' + apiPath;
+function httpRequest(method, urlPath, body, done) {
+  // A timeout aborts the request, which also fires 'error': answer only once
+  var settled = false;
+  function callback(err, data) {
+    if (settled) return;
+    settled = true;
+    done(err, data);
+  }
+
+  var fullUrl = BASE_URL + urlPath;
   var parsed = url.parse(fullUrl);
   var transport = parsed.protocol === 'https:' ? https : http;
 
@@ -60,14 +68,25 @@ function apiRequest(method, apiPath, body, callback) {
   });
 
   req.setTimeout(10000, function() {
-    req.abort();
     var error = new Error('Request to Headscale timed out');
     error.status = 504;
     callback(error);
+    req.abort();
   });
 
   if (data) req.write(data);
   req.end();
+}
+
+/**
+ * Calls an endpoint of the Headscale REST API (under /api/v1).
+ * @param method HTTP method.
+ * @param apiPath Path below /api/v1.
+ * @param body Optional JSON body.
+ * @param callback Node-style callback (err, data).
+ */
+function apiRequest(method, apiPath, body, callback) {
+  httpRequest(method, '/api/v1' + apiPath, body, callback);
 }
 
 // Nodes
@@ -79,11 +98,11 @@ exports.listNodes = function(callback) {
 };
 
 exports.deleteNode = function(nodeId, callback) {
-  apiRequest('DELETE', '/node/' + nodeId, null, callback);
+  apiRequest('DELETE', '/node/' + encodeURIComponent(nodeId), null, callback);
 };
 
 exports.renameNode = function(nodeId, newName, callback) {
-  apiRequest('POST', '/node/' + nodeId + '/rename/' + encodeURIComponent(newName), null, callback);
+  apiRequest('POST', '/node/' + encodeURIComponent(nodeId) + '/rename/' + encodeURIComponent(newName), null, callback);
 };
 
 exports.registerNode = function(user, key, callback) {
@@ -137,6 +156,14 @@ exports.createPreAuthKey = function(userId, opts, callback) {
 
 exports.expirePreAuthKey = function(keyId, callback) {
   apiRequest('POST', '/preauthkey/expire', { key: String(keyId) }, callback);
+};
+
+// Server version: served at the root, not under /api/v1
+exports.getVersion = function(callback) {
+  httpRequest('GET', '/version', null, function(err, data) {
+    if (err) return callback(err);
+    callback(null, (data && typeof data.version === 'string' && data.version) || '');
+  });
 };
 
 // Policy

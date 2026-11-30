@@ -1,42 +1,31 @@
 var express = require('express');
 var api = require('../headscale-api');
+var respond = require('./respond');
+var maskKey = require('./mask-key');
 
 var router = express.Router();
 
 router.get('/', function(req, res) {
-  api.listNodes(function(nodeErr, nodes) {
-api.listUsers(function(userErr, users) {
-      var error = nodeErr ? nodeErr.message : (userErr ? userErr.message : (req.query.error || null));
-      res.render('devices', {
-        title: 'Devices',
-        nodes: nodes || [],
-        users: users || [],
-        error: error,
-        success: req.query.success || null,
-      });
-    });
-  });
-});
-
-router.post('/rename', function(req, res) {
-  api.renameNode(req.body.nodeId, req.body.newName, function(err) {
-    if (err) return res.redirect('/devices?error=' + encodeURIComponent(err.message));
-    res.redirect('/devices?success=Device renamed.');
-  });
-});
-
-router.post('/delete', function(req, res) {
-  api.deleteNode(req.body.nodeId, function(err) {
-    if (err) return res.redirect('/devices?error=' + encodeURIComponent(err.message));
-    res.redirect('/devices?success=Device deleted.');
-  });
+  api.listNodes(respond(res, function(nodes) {
+    return {
+      nodes: nodes.map(function(node) {
+        if (!node.preAuthKey) return node;
+        return Object.assign({}, node, { preAuthKey: maskKey(node.preAuthKey) });
+      }),
+    };
+  }));
 });
 
 router.post('/register', function(req, res) {
-  api.registerNode(req.body.user, req.body.key, function(err) {
-    if (err) return res.redirect('/devices?error=' + encodeURIComponent(err.message));
-    res.redirect('/devices?success=Device registered.');
-  });
+  api.registerNode(req.body.user, req.body.key, respond(res));
+});
+
+router.post('/:id/rename', function(req, res) {
+  api.renameNode(req.params.id, req.body.newName, respond(res));
+});
+
+router.delete('/:id', function(req, res) {
+  api.deleteNode(req.params.id, respond(res));
 });
 
 module.exports = router;
