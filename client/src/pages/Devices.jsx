@@ -41,7 +41,7 @@ const SORT_VALUES = {
 function toDevice(node, prefs) {
   const pak = node.preAuthKey || null;
   // Node tags merged with the pre-auth key's ACL tags, without duplicates
-  const tags = [...new Set([...(node.tags || []), ...(pak?.aclTags || [])])].map((t) => t.replace(/^tag:/, ''));
+  const tags = [...new Set([...(node.tags || []), ...(pak?.aclTags || [])])].map((t) => String(t).replace(/^tag:/, ''));
   return {
     id: node.id,
     name: node.givenName || node.name || '—',

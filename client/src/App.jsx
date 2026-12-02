@@ -3,6 +3,7 @@ import { onSessionEnded, request } from './api.js';
 import { navigate, useLocation } from './router.js';
 import Layout from './components/Layout.jsx';
 import Notifications from './components/Notifications.jsx';
+import Retry from './components/Retry.jsx';
 import { dismissErrors, notify } from './notifications.js';
 import Login from './pages/Login.jsx';
 import Devices from './pages/Devices.jsx';
@@ -55,6 +56,8 @@ export default function App() {
   const [theme, setTheme] = useState(() => storedTheme() || 'light');
   const [settings, setSettings] = useState(null);
   const [status, setStatus] = useState({ policyActive: false, headscaleVersion: '' });
+  const [failed, setFailed] = useState(false); // the session or the preferences could not be loaded
+  const [attempt, setAttempt] = useState(0); // raised to load the preferences again
   const signedIn = useRef(false);
   const chosenSignedOut = useRef(false);
 
@@ -66,9 +69,11 @@ export default function App() {
       const session = await request('GET', '/session');
       if (!storedTheme()) setTheme(session.theme || 'light');
       signedIn.current = Boolean(session.user);
+      setFailed(false);
       setUser(session.user);
     } catch (err) {
       notify.error('Cannot connect', err);
+      setFailed(true);
     }
   }, []);
 
@@ -91,6 +96,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const load = async () => {
+      setFailed(false);
       try {
         let result;
         if (chosenSignedOut.current) {
@@ -109,10 +115,21 @@ export default function App() {
         setStatus(await request('GET', '/status'));
       } catch (err) {
         notify.error('Could not load Headscale UI', err);
+        setFailed(true);
       }
     };
     load();
-  }, [user]);
+  }, [user, attempt]);
+
+  /**
+   * Repeats whichever first load failed: the session check or the preferences.
+   */
+  const retry = () => {
+    dismissErrors();
+    setFailed(false);
+    if (user) setAttempt((count) => count + 1);
+    else checkSession();
+  };
 
   // Keep the URL consistent with the session state
   useEffect(() => {
@@ -150,6 +167,7 @@ export default function App() {
     dismissErrors();
     notify.success('Signed in', `Welcome, ${nextUser.username}.`);
     signedIn.current = true;
+    setFailed(false);
     setUser(nextUser);
   };
 
@@ -173,16 +191,17 @@ export default function App() {
 
   /**
    * Picks the screen for the current session state.
-   * @return Blank while checking, the sign-in screen, or the signed-in layout.
+   * @return Blank while checking, a retry card if loading failed, the sign-in screen, or the signed-in layout.
    */
   const screen = () => {
-    if (user === undefined) return null;
+    if (user === undefined) return failed ? <div className="center"><Retry onRetry={retry} /></div> : null;
     if (!user) return <Login theme={theme} onToggleTheme={toggleTheme} onSignedIn={signIn} />;
     return (
       <Layout path={path} theme={theme} onToggleTheme={toggleTheme} onSignOut={signOut} status={status}>
         {settings && page && (
           <page.Component key={path} params={params} settings={settings} onSettings={setSettings} />
         )}
+        {!settings && failed && <Retry onRetry={retry} />}
       </Layout>
     );
   };

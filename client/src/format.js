@@ -68,9 +68,11 @@ export function formatDate(value, prefs) {
     style = DATE_STYLES.long;
   }
 
-  return date.toLocaleString('en-US', {
-    ...style,
-    hour12: prefs.timeFormat !== '24h',
-    timeZone: prefs.timezone || undefined,
-  });
+  const options = { ...style, hour12: prefs.timeFormat !== '24h' };
+  try {
+    return date.toLocaleString('en-US', { ...options, timeZone: prefs.timezone || undefined });
+  } catch {
+    // The server's zone list can be newer than this browser's: show local time instead of failing
+    return date.toLocaleString('en-US', options);
+  }
 }
