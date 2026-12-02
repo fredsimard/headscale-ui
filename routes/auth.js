@@ -39,6 +39,7 @@ router.post('/login', loginLimiter.limit, function(req, res) {
       return res.status(403).json({ error: 'Invalid credentials.' });
     }
 
+    loginLimiter.succeeded(req);
     req.session.regenerate(function(err) {
       if (err) return res.status(500).json({ error: 'Session error.' });
       req.session.user = { username: adminUser };

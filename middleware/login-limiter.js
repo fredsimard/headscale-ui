@@ -61,27 +61,62 @@ function limit(req, res, next) {
   var key = clientKey(req);
   var client = clients.get(key);
 
-  if (!client || client.resetAt < now) {
-    client = { count: 0, resetAt: now + WINDOW_MS };
-    clients.set(key, client);
+  if (client && client.resetAt < now) {
+    clients.delete(key);
+    client = null;
   }
   if (overall.resetAt < now) {
     overall = { count: 0, resetAt: now + WINDOW_MS };
   }
 
   // A client that is already blocked does not use up the overall allowance
-  if (client.count >= MAX_ATTEMPTS) {
+  if (client && client.count >= MAX_ATTEMPTS) {
     return res.status(429).json({ error: 'Too many login attempts. Try again in 15 minutes.' });
   }
   if (overall.count >= OVERALL_MAX) {
     return res.status(429).json({ error: 'Sign-in is paused after too many attempts. Try again in 15 minutes.' });
   }
 
+  // A bucket is created only for an attempt that is let through, so the number
+  // of buckets is bounded by the overall limit however many addresses are tried
+  if (!client) {
+    client = { count: 0, resetAt: now + WINDOW_MS };
+    clients.set(key, client);
+  }
+
+  // Counted before the password is checked, so a burst of parallel requests cannot slip past
   client.count++;
   overall.count++;
   next();
 }
 
+/**
+ * Forgets a client's attempts after it signed in: earlier mistakes were typos,
+ * and the admin must be able to sign in and out as often as needed.
+ * @param req The request that signed in.
+ */
+function succeeded(req) {
+  var key = clientKey(req);
+  var client = clients.get(key);
+  if (!client) return;
+  clients.delete(key);
+  overall.count = Math.max(overall.count - client.count, 0);
+}
+
+/**
+ * Drops the buckets whose window has ended, so clients that never return do not accumulate.
+ */
+function sweep() {
+  var now = Date.now();
+  clients.forEach(function(client, key) {
+    if (client.resetAt < now) clients.delete(key);
+  });
+}
+
+// unref: this timer must not keep the process alive at shutdown
+setInterval(sweep, WINDOW_MS).unref();
+
 module.exports = {
   limit: limit,
+  succeeded: succeeded,
 };
