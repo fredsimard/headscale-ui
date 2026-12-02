@@ -5,6 +5,26 @@ var loginLimiter = require('../middleware/login-limiter');
 
 var router = express.Router();
 
+// A bcrypt hash: "$2a$", "$2b$" or "$2y$", a two-digit cost, then 53 characters
+var BCRYPT_HASH = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
+/**
+ * Reads the admin password hash from the environment.
+ * `docker run --env-file` keeps quotes that Compose and dotenv remove, so one
+ * surrounding pair is dropped here.
+ * @return The hash, or '' when unset.
+ */
+function adminPasswordHash() {
+  return (process.env.ADMIN_PASSWORD_HASH || '').trim().replace(/^(['"])(.*)\1$/, '$2');
+}
+
+// Say so at start-up: with a damaged hash every sign-in fails as "Invalid credentials",
+// which looks like a wrong password. The usual cause is Docker Compose replacing the
+// "$..." parts of an unquoted value in an env file.
+if (adminPasswordHash() && !BCRYPT_HASH.test(adminPasswordHash())) {
+  console.error('ADMIN_PASSWORD_HASH is not a valid bcrypt hash, so nobody can sign in. It must be the 60-character output of `node hash-password.js`. In a Docker Compose env file, put it inside single quotes: Compose otherwise replaces the parts that start with "$".');
+}
+
 // Public: who is signed in, plus the theme so the sign-in screen matches
 router.get('/session', function(req, res) {
   res.json({
@@ -17,10 +37,13 @@ router.post('/login', loginLimiter.limit, function(req, res) {
   var username = req.body.username;
   var password = req.body.password;
   var adminUser = process.env.ADMIN_USERNAME || 'admin';
-  var adminHash = process.env.ADMIN_PASSWORD_HASH || '';
+  var adminHash = adminPasswordHash();
 
   if (!adminHash) {
     return res.status(500).json({ error: 'Admin password not configured. Set ADMIN_PASSWORD_HASH in .env' });
+  }
+  if (!BCRYPT_HASH.test(adminHash)) {
+    return res.status(500).json({ error: 'Admin password hash is not valid. The server log explains how to fix it.' });
   }
 
   // A Secure cookie is never set on a plain-HTTP request: signing in would

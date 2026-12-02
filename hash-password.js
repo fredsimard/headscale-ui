@@ -21,6 +21,8 @@ function printHash(password) {
   bcrypt.hash(password, 12, function(err, hash) {
     if (err) { console.error(err); process.exit(1); }
     console.log(hash);
+    // On stderr, so a redirected stdout still holds only the hash
+    console.error("Put it in .env inside single quotes: ADMIN_PASSWORD_HASH='...' (Docker Compose would otherwise alter the $ parts).");
   });
 }
 

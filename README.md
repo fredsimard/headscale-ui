@@ -46,7 +46,7 @@ Edit `.env` and fill in:
 | `HEADSCALE_URL` | Internal Docker URL of Headscale — check your `config.yaml` for `listen_addr` (e.g., `http://headscale:8443`) |
 | `HEADSCALE_API_KEY` | The API key from step 1 |
 | `ADMIN_USERNAME` | Login username (default: `admin`) |
-| `ADMIN_PASSWORD_HASH` | bcrypt hash of your password (see below) |
+| `ADMIN_PASSWORD_HASH` | bcrypt hash of your password, inside single quotes (see below) |
 | `SESSION_SECRET` | A long random string for session signing, for example the output of `openssl rand -hex 32`. Required: in production the server exits at startup if it is unset or still the example value |
 
 > **Important:** The default port is `8080` but your Headscale may be configured to listen on a different port (e.g., `8443`). Check the `listen_addr` value in your Headscale `config.yaml` to confirm.
@@ -60,7 +60,15 @@ npm install
 node hash-password.js
 ```
 
-Type the password when asked (it is not shown, and is asked twice), then paste the output into `ADMIN_PASSWORD_HASH` in your `.env` file. Passing the password as an argument still works, but it is then saved in your shell history.
+Type the password when asked (it is not shown, and is asked twice), then paste the output into `ADMIN_PASSWORD_HASH` in your `.env` file, inside single quotes:
+
+```
+ADMIN_PASSWORD_HASH='$2b$12$...'
+```
+
+> **Important:** The single quotes are required. A bcrypt hash contains `$` signs, and without the quotes Docker Compose reads each `$...` as a variable and cuts the hash short. Sign-in then always fails with "Invalid credentials"; the UI's log says when the hash it received is not valid.
+
+Passing the password as an argument still works, but it is then saved in your shell history.
 
 ### 5. Merge the docker-compose.yml
 
