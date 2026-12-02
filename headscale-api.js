@@ -1,6 +1,5 @@
 var http = require('http');
 var https = require('https');
-var url = require('url');
 
 var BASE_URL = (process.env.HEADSCALE_URL || 'http://headscale:8080').replace(/\/+$/, '');
 var API_KEY = process.env.HEADSCALE_API_KEY || '';
@@ -14,14 +13,17 @@ function httpRequest(method, urlPath, body, done) {
     done(err, data);
   }
 
-  var fullUrl = BASE_URL + urlPath;
-  var parsed = url.parse(fullUrl);
-  var transport = parsed.protocol === 'https:' ? https : http;
+  var target;
+  try {
+    target = new URL(BASE_URL + urlPath);
+  } catch(e) {
+    var invalid = new Error('HEADSCALE_URL is not a valid URL: ' + BASE_URL);
+    invalid.status = 500;
+    return callback(invalid);
+  }
+  var transport = target.protocol === 'https:' ? https : http;
 
   var options = {
-    hostname: parsed.hostname,
-    port: parsed.port,
-    path: parsed.path,
     method: method,
     headers: {
       'Authorization': 'Bearer ' + API_KEY,
@@ -34,7 +36,7 @@ function httpRequest(method, urlPath, body, done) {
     options.headers['Content-Length'] = Buffer.byteLength(data);
   }
 
-  var req = transport.request(options, function(res) {
+  var req = transport.request(target, options, function(res) {
     var chunks = [];
 
     // The connection can drop after the headers; 'end' never fires then, so answer here
@@ -84,7 +86,7 @@ function httpRequest(method, urlPath, body, done) {
     var error = new Error('Request to Headscale timed out');
     error.status = 504;
     callback(error);
-    req.abort();
+    req.destroy();
   });
 
   if (data) req.write(data);
@@ -143,13 +145,6 @@ exports.renameUser = function(id, newName, callback) {
 };
 
 // Pre-auth keys
-exports.listPreAuthKeys = function(user, callback) {
-  apiRequest('GET', '/preauthkey?user=' + encodeURIComponent(user), null, function(err, data) {
-    if (err) return callback(err);
-    callback(null, (data && data.preAuthKeys) || []);
-  });
-};
-
 exports.listAllPreAuthKeys = function(callback) {
   apiRequest('GET', '/preauthkey', null, function(err, data) {
     if (err) return callback(err);

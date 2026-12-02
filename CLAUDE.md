@@ -77,7 +77,7 @@ All calls go through `headscale-api.js`. The API client uses Node's built-in `ht
 API base path: `/api/v1` (Headscale v0.28.0).
 
 Endpoints used:
-- `GET /node` — list all nodes (includes `forcedTags`, `validTags` for tag display)
+- `GET /node` — list all nodes (includes `tags`, and `aclTags` on the node's pre-auth key, for tag display)
 - `POST /node/:id/rename/:name` — rename a node
 - `DELETE /node/:id` — delete a node
 - `POST /node/register` — register by node key

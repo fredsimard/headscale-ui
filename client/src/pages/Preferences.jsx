@@ -86,7 +86,7 @@ export default function Preferences({ settings, onSettings }) {
           <select className="field inset" value={display.timezone} onChange={(e) => setDisplay({ ...display, timezone: e.target.value })}>
             {timezones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
           </select>
-          <span className="sub">Server default: {serverTz}</span>
+          <span className="sub">Default: {serverTz}</span>
         </label>
         <OptionCards name="timeFormat" legend="Time format" options={TIME_FORMATS} value={display.timeFormat} onChange={(timeFormat) => setDisplay({ ...display, timeFormat })} />
         <OptionCards name="dateFormat" legend="Date format" options={DATE_FORMATS} value={display.dateFormat} onChange={(dateFormat) => setDisplay({ ...display, dateFormat })} />
