@@ -79,10 +79,11 @@ export default function Keys({ params, settings }) {
       });
       setNewKey(result.newKey);
       notify.success('Pre-auth key created', `New key for ${selected.name}.`);
-      keys.reload();
     } catch (err) {
       notify.error('Key not created', err);
     }
+    // Refresh either way: a key may exist even when the request reported a failure
+    keys.reload();
     setBusy(false);
   };
 

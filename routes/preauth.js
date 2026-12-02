@@ -39,7 +39,9 @@ router.post('/', function(req, res) {
     reusable:   req.body.reusable === true,
     ephemeral:  req.body.ephemeral === true,
     expiration: expiry.toISOString(),
-  }, respond(res, function(data) {
+  }, function(err, data) {
+    if (err) return res.status(502).json({ error: err.message });
+
     // Handle both response shapes: { preAuthKey: { key: ... } } and { key: ... }
     // This is the only time the full key is sent to the browser.
     var newKey = '';
@@ -47,8 +49,13 @@ router.post('/', function(req, res) {
       if (data.preAuthKey && data.preAuthKey.key) newKey = data.preAuthKey.key;
       else if (data.key) newKey = data.key;
     }
-    return { newKey: newKey };
-  }));
+
+    // A key that cannot be shown is useless: say so instead of reporting success
+    if (typeof newKey !== 'string' || !newKey) {
+      return res.status(502).json({ error: 'Headscale created a key but did not return it. Expire the new key in the list and create another.' });
+    }
+    res.json({ newKey: newKey });
+  });
 });
 
 router.post('/:id/expire', function(req, res) {
