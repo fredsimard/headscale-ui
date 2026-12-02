@@ -118,6 +118,20 @@ app.use(function errorHandler(err, req, res, _next) {
   res.status(status).json({ error: 'An unexpected error occurred.' });
 });
 
-app.listen(PORT, '0.0.0.0', function() {
+var server = app.listen(PORT, '0.0.0.0', function() {
   console.log('Headscale UI running on http://0.0.0.0:' + PORT);
 });
+
+/**
+ * Stops accepting connections and exits. In a container Node runs as PID 1,
+ * where a signal without a handler is ignored and `docker stop` waits for its
+ * timeout before killing the process.
+ */
+function shutdown() {
+  server.close(function() { process.exit(0); });
+  // Do not wait on a request that never finishes
+  setTimeout(function() { process.exit(0); }, 5000).unref();
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
