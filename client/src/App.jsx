@@ -32,6 +32,20 @@ function storedTheme() {
 }
 
 /**
+ * Remembers a theme in this browser, so the sign-in screen can match it next time.
+ * Called only for a theme the user picked or the server saved, never for the
+ * built-in default: an empty store is what lets the server theme apply before sign-in.
+ * @param theme "light" or "dark".
+ */
+function storeTheme(theme) {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Storage may be blocked; the server copy still applies after sign-in
+  }
+}
+
+/**
  * Root component: session, theme, preferences and page routing.
  * @return The current screen.
  */
@@ -70,11 +84,6 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // Storage may be blocked; the server copy still applies after sign-in
-    }
   }, [theme]);
 
   // Load what every signed-in page needs. A theme picked on the sign-in screen
@@ -96,6 +105,7 @@ export default function App() {
         result = result || await request('GET', '/prefs');
         setSettings(result);
         setTheme(result.prefs.theme);
+        storeTheme(result.prefs.theme);
         setStatus(await request('GET', '/status'));
       } catch (err) {
         notify.error('Could not load Headscale UI', err);
@@ -120,6 +130,7 @@ export default function App() {
   const toggleTheme = async () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
+    storeTheme(next);
     if (!user) {
       chosenSignedOut.current = true;
       return;
