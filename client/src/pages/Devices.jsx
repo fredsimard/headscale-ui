@@ -10,6 +10,9 @@ import Modal from '../components/Modal.jsx';
 import Gauge from '../components/Gauge.jsx';
 import { Empty, Segmented, SortBar } from '../components/Controls.jsx';
 
+// How often the device list reloads, so the online status stays current
+const REFRESH_MS = 30000;
+
 const FILTERS = [
   { value: 'all', label: 'All' },
   { value: 'online', label: 'Online' },
@@ -146,7 +149,7 @@ function DeviceRow({ device: d, open, onToggle, onRename, onDelete }) {
  * @return Page.
  */
 export default function Devices({ params, settings }) {
-  const nodes = useResource('/nodes', 'Could not load devices');
+  const nodes = useResource('/nodes', 'Could not load devices', REFRESH_MS);
   const users = useResource('/users', 'Could not load users');
   const keys = useResource('/preauth', 'Could not load auth keys');
   const sort = useSort(null);
