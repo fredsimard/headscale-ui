@@ -20,6 +20,7 @@ router.post('/:id/rename', function(req, res) {
   var newName = validate.text(req.body.newName);
   if (!validate.isId(req.params.id)) return validate.reject(res, 'Invalid user ID.');
   if (!newName) return validate.reject(res, 'A new username is required.');
+  if (validate.isPathStep(newName)) return validate.reject(res, 'The username cannot be "." or "..".');
   api.renameUser(req.params.id, newName, respond(res));
 });
 

@@ -13,6 +13,17 @@ function httpRequest(method, urlPath, body, done) {
     done(err, data);
   }
 
+  // A URL parser resolves "." and ".." steps (also written %2e), which would send the
+  // request to a different endpoint than the caller named. No caller needs them.
+  var hasDotStep = urlPath.split('?')[0].split('/').some(function(step) {
+    return /^(\.|%2e){1,2}$/i.test(step);
+  });
+  if (hasDotStep) {
+    var refused = new Error('Refused a Headscale request whose path contains "." or ".." as a step');
+    refused.status = 400;
+    return callback(refused);
+  }
+
   var target;
   try {
     target = new URL(BASE_URL + urlPath);

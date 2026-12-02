@@ -22,6 +22,16 @@ exports.isPositiveInteger = isPositiveInteger;
 exports.isId = isPositiveInteger;
 
 /**
+ * Tells whether a name would act as a path step when placed in a Headscale URL,
+ * where "." means "here" and ".." means "one level up".
+ * @param name Trimmed name.
+ * @return True for "." and "..".
+ */
+exports.isPathStep = function isPathStep(name) {
+  return name === '.' || name === '..';
+};
+
+/**
  * Answers 400 with a message for the user.
  * @param res Express response.
  * @param message What is wrong with the request.
