@@ -29,13 +29,13 @@ router.post('/login', loginLimiter.limit, function(req, res) {
     return res.status(400).json({ error: 'Sign-in needs HTTPS here. Open Headscale UI through its HTTPS address.' });
   }
 
-  // 403 rather than 401: 401 is reserved for "your session has ended"
-  if (username !== adminUser || typeof password !== 'string') {
-    return res.status(403).json({ error: 'Invalid credentials.' });
-  }
+  // The password is always checked, even when the username is already wrong:
+  // answering early would let response time reveal whether the username exists
+  var knownUser = username === adminUser && typeof password === 'string';
 
-  bcrypt.compare(password, adminHash, function(err, valid) {
-    if (err || !valid) {
+  bcrypt.compare(typeof password === 'string' ? password : '', adminHash, function(err, valid) {
+    // 403 rather than 401: 401 is reserved for "your session has ended"
+    if (err || !valid || !knownUser) {
       return res.status(403).json({ error: 'Invalid credentials.' });
     }
 
