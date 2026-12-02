@@ -39,6 +39,14 @@ services:
       - TRUST_PROXY=true
     volumes:
       - headscale_ui_data:/app/data
+    # Hardening: the app writes only to its data volume and needs no privileges
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - headscale
     expose:

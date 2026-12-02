@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { request } from '../api.js';
 import { copyWithNotice } from '../clipboard.js';
 import { notify } from '../notifications.js';
-import { formatDate, isPast, isRealDate } from '../format.js';
+import { formatDate, isPast, isRealDate, userLabel } from '../format.js';
 import { sortBy, useResource, useSort } from '../hooks.js';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
@@ -53,13 +53,17 @@ export default function Keys({ params, settings }) {
   const users = useResource('/users', 'Could not load users');
   const keys = useResource('/preauth', 'Could not load pre-auth keys');
   const sort = useSort(null);
-  const [form, setForm] = useState({ user: params.get('user') || '', value: '24', unit: 'h', reusable: false, ephemeral: false });
+  // `user` holds the chosen user's ID; names are not unique in Headscale
+  const [form, setForm] = useState({ user: '', value: '24', unit: 'h', reusable: false, ephemeral: false });
   const [busy, setBusy] = useState(false);
   const [newKey, setNewKey] = useState('');
   const [expiring, setExpiring] = useState(null);
 
   const userList = users.data?.users || [];
-  const selected = userList.find((u) => u.name === form.user) || userList[0];
+  // A user picked in the form wins, then the name given in the URL, then the first user
+  const selected = userList.find((u) => String(u.id) === form.user)
+    || userList.find((u) => u.name && u.name === params.get('user'))
+    || userList[0];
   const visible = sortBy(keys.data?.keys || [], sort, SORT_VALUES);
 
   /**
@@ -78,11 +82,12 @@ export default function Keys({ params, settings }) {
         ephemeral: form.ephemeral,
       });
       setNewKey(result.newKey);
-      notify.success('Pre-auth key created', `New key for ${selected.name}.`);
-      keys.reload();
+      notify.success('Pre-auth key created', `New key for ${userLabel(selected, userList)}.`);
     } catch (err) {
       notify.error('Key not created', err);
     }
+    // Refresh either way: a key may exist even when the request reported a failure
+    keys.reload();
     setBusy(false);
   };
 
@@ -100,8 +105,8 @@ export default function Keys({ params, settings }) {
           <h2>Create key</h2>
           <label className="label">
             User
-            <select className="field inset" value={selected?.name || ''} onChange={(e) => setForm({ ...form, user: e.target.value })}>
-              {userList.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}
+            <select className="field inset" value={selected ? String(selected.id) : ''} onChange={(e) => setForm({ ...form, user: e.target.value })}>
+              {userList.map((u) => <option key={u.id} value={u.id}>{userLabel(u, userList)}</option>)}
             </select>
           </label>
           <div className="label">

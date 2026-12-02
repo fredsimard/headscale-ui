@@ -1,3 +1,6 @@
+// Longer than the server's own 10 s wait for Headscale, so its error normally arrives first
+const TIMEOUT_MS = 30000;
+
 let sessionEndedHandler = () => {};
 
 /**
@@ -22,8 +25,10 @@ export async function request(method, path, body) {
       method,
       headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
       body: method === 'GET' ? undefined : JSON.stringify(body || {}),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (err.name === 'TimeoutError') throw new Error('The Headscale UI server took too long to answer.');
     throw new Error('Cannot reach the Headscale UI server.');
   }
 

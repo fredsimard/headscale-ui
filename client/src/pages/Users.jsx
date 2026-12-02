@@ -123,7 +123,8 @@ export default function Users({ params, settings }) {
       {dialog?.type === 'delete' && (
         <Modal title="Delete user" submitLabel="Delete user" tone="danger" failureTitle="Delete failed" onClose={close} onSubmit={() => change('DELETE', `/users/${dialog.user.id}`, {}, 'User deleted', `${dialog.user.name} was removed.`)}>
           <p>Delete user <strong>{dialog.user.name}</strong>?</p>
-          <p className="sub">This will also remove all devices and keys associated with this user.</p>
+          <p className="sub">A user that still has devices cannot be deleted: delete or move its devices first.</p>
+          <p className="notice inset warn">Headscale 0.28.0 deletes every pre-auth key when a user is deleted, including the keys of other users.</p>
         </Modal>
       )}
     </main>

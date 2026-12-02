@@ -46,8 +46,8 @@ Edit `.env` and fill in:
 | `HEADSCALE_URL` | Internal Docker URL of Headscale — check your `config.yaml` for `listen_addr` (e.g., `http://headscale:8443`) |
 | `HEADSCALE_API_KEY` | The API key from step 1 |
 | `ADMIN_USERNAME` | Login username (default: `admin`) |
-| `ADMIN_PASSWORD_HASH` | bcrypt hash of your password (see below) |
-| `SESSION_SECRET` | A long random string for session signing |
+| `ADMIN_PASSWORD_HASH` | bcrypt hash of your password, inside single quotes (see below) |
+| `SESSION_SECRET` | A long random string for session signing, for example the output of `openssl rand -hex 32`. Required: in production the server exits at startup if it is unset or still the example value |
 
 > **Important:** The default port is `8080` but your Headscale may be configured to listen on a different port (e.g., `8443`). Check the `listen_addr` value in your Headscale `config.yaml` to confirm.
 
@@ -57,14 +57,27 @@ Run this on any machine with Node.js installed:
 
 ```bash
 npm install
-node hash-password.js 'your-secure-password'
+node hash-password.js
 ```
 
-Paste the output into `ADMIN_PASSWORD_HASH` in your `.env` file.
+Type the password when asked (it is not shown, and is asked twice), then paste the output into `ADMIN_PASSWORD_HASH` in your `.env` file, inside single quotes:
+
+```
+ADMIN_PASSWORD_HASH='$2b$12$...'
+```
+
+> **Important:** The single quotes are required. A bcrypt hash contains `$` signs, and without the quotes Docker Compose reads each `$...` as a variable and cuts the hash short. Sign-in then always fails with "Invalid credentials"; the UI's log says when the hash it received is not valid.
+
+Passing the password as an argument still works, but it is then saved in your shell history.
 
 ### 5. Merge the docker-compose.yml
 
-Add the `headscale-ui` service from `headscale-ui/docker-compose.yml` into your existing `docker-compose.yml`. Make sure to use `ports` (not `expose`) so the UI is accessible from the host, and include the named volume so preferences persist across rebuilds:
+Add the `headscale-ui` service from `headscale-ui/docker-compose.yml` into your existing `docker-compose.yml`, and include the named volume so preferences persist across rebuilds. How the port is declared depends on what sits in front of the UI:
+
+- **Caddy in the same compose project:** keep `expose: ["3000"]` as in `headscale-ui/docker-compose.yml`. Caddy reaches the UI over the Docker network and nothing is published on the host.
+- **Cloudflare Tunnel or another proxy running on the host:** publish the port on loopback only, as below.
+
+Do not publish the port on all interfaces (`"3000:3000"`). With `TRUST_PROXY=true` the UI trusts the `X-Forwarded-For` header, so a client that reaches port 3000 directly can forge its address and evade the login rate limit. Docker-published ports also bypass `ufw`.
 
 ```yaml
 services:
@@ -80,10 +93,17 @@ services:
       - TRUST_PROXY=true
     volumes:
       - headscale_ui_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - headscale
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
 volumes:
   headscale_ui_data:
@@ -105,7 +125,9 @@ From the directory containing your main `docker-compose.yml`:
 docker compose up -d --build
 ```
 
-The UI will be available on port 3000, or through your reverse proxy/tunnel on your configured domain.
+The UI is available through your reverse proxy or tunnel on your configured domain.
+
+> **Note:** With `NODE_ENV=production` and `TRUST_PROXY=true` the session cookie is HTTPS-only, so signing in over plain `http://<host>:3000` is refused with a message. Use the HTTPS address. For a deployment without TLS on a trusted network, remove `TRUST_PROXY=true`.
 
 ## Development
 

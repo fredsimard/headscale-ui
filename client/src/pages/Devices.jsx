@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { request } from '../api.js';
 import { notify } from '../notifications.js';
 import { copyWithNotice } from '../clipboard.js';
-import { formatDate, isPast, isRealDate } from '../format.js';
+import { formatDate, isPast, isRealDate, userLabel } from '../format.js';
 import { sortBy, useResource, useSort } from '../hooks.js';
 import Icon from '../components/Icon.jsx';
 import Link from '../components/Link.jsx';
 import Modal from '../components/Modal.jsx';
 import Gauge from '../components/Gauge.jsx';
 import { Empty, Segmented, SortBar } from '../components/Controls.jsx';
+
+// How often the device list reloads, so the online status stays current
+const REFRESH_MS = 30000;
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -41,7 +44,7 @@ const SORT_VALUES = {
 function toDevice(node, prefs) {
   const pak = node.preAuthKey || null;
   // Node tags merged with the pre-auth key's ACL tags, without duplicates
-  const tags = [...new Set([...(node.tags || []), ...(pak?.aclTags || [])])].map((t) => t.replace(/^tag:/, ''));
+  const tags = [...new Set([...(node.tags || []), ...(pak?.aclTags || [])])].map((t) => String(t).replace(/^tag:/, ''));
   return {
     id: node.id,
     name: node.givenName || node.name || '—',
@@ -146,7 +149,7 @@ function DeviceRow({ device: d, open, onToggle, onRename, onDelete }) {
  * @return Page.
  */
 export default function Devices({ params, settings }) {
-  const nodes = useResource('/nodes', 'Could not load devices');
+  const nodes = useResource('/nodes', 'Could not load devices', REFRESH_MS);
   const users = useResource('/users', 'Could not load users');
   const keys = useResource('/preauth', 'Could not load auth keys');
   const sort = useSort(null);
@@ -165,7 +168,9 @@ export default function Devices({ params, settings }) {
   );
   const userList = users.data?.users || [];
   // The list may still be loading when the dialog opens, so fall back to the first user at render time
-  const regUser = (userList.find((u) => u.name === form.user) || userList[0])?.name || '';
+  // `form.user` holds the chosen user's ID, but Headscale registers a device by user name
+  const regSelected = userList.find((u) => String(u.id) === form.user) || userList[0];
+  const regUser = regSelected?.name || '';
   const activeKeys = keys.data?.keys.filter((k) => !isPast(k.expiration) && (k.reusable || !k.used)).length;
 
   /**
@@ -248,8 +253,8 @@ export default function Devices({ params, settings }) {
         <Modal title="Register device" submitLabel="Register" failureTitle="Registration failed" onClose={close} onSubmit={() => change('POST', '/nodes/register', { user: regUser, key: form.key.trim() }, 'Device registered', `The new device belongs to ${regUser}.`)}>
           <label className="label">
             User
-            <select className="field inset" value={regUser} onChange={(e) => setForm({ ...form, user: e.target.value })} required>
-              {userList.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}
+            <select className="field inset" value={regSelected ? String(regSelected.id) : ''} onChange={(e) => setForm({ ...form, user: e.target.value })} required>
+              {userList.map((u) => <option key={u.id} value={u.id}>{userLabel(u, userList)}</option>)}
             </select>
             {userList.length === 0 && (
               <span className="sub">
@@ -269,7 +274,8 @@ export default function Devices({ params, settings }) {
         <Modal title="Rename device" submitLabel="Rename" failureTitle="Rename failed" onClose={close} onSubmit={() => change('POST', `/nodes/${dialog.device.id}/rename`, { newName: form.name.trim() }, 'Device renamed', `${dialog.device.name} is now ${form.name.trim()}.`)}>
           <label className="label">
             New name
-            <input className="field inset" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            {/* The pattern refuses a name made only of spaces, which `required` accepts */}
+            <input className="field inset" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} pattern=".*\S.*" title="Enter a name" required />
           </label>
         </Modal>
       )}

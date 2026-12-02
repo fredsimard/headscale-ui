@@ -1,6 +1,5 @@
 var http = require('http');
 var https = require('https');
-var url = require('url');
 
 var BASE_URL = (process.env.HEADSCALE_URL || 'http://headscale:8080').replace(/\/+$/, '');
 var API_KEY = process.env.HEADSCALE_API_KEY || '';
@@ -14,14 +13,29 @@ function httpRequest(method, urlPath, body, done) {
     done(err, data);
   }
 
-  var fullUrl = BASE_URL + urlPath;
-  var parsed = url.parse(fullUrl);
-  var transport = parsed.protocol === 'https:' ? https : http;
+  // A URL parser resolves "." and ".." steps (also written %2e), which would send the
+  // request to a different endpoint than the caller named. No caller needs them.
+  var hasDotStep = urlPath.split('?')[0].split('/').some(function(step) {
+    return /^(\.|%2e){1,2}$/i.test(step);
+  });
+  if (hasDotStep) {
+    var refused = new Error('Refused a Headscale request whose path contains "." or ".." as a step');
+    refused.status = 400;
+    return callback(refused);
+  }
+
+  var target;
+  try {
+    target = new URL(BASE_URL + urlPath);
+  } catch(e) {
+    console.error('HEADSCALE_URL is not a valid URL: ' + BASE_URL);
+    var invalid = new Error('HEADSCALE_URL is not a valid URL. The server log has the details.');
+    invalid.status = 500;
+    return callback(invalid);
+  }
+  var transport = target.protocol === 'https:' ? https : http;
 
   var options = {
-    hostname: parsed.hostname,
-    port: parsed.port,
-    path: parsed.path,
     method: method,
     headers: {
       'Authorization': 'Bearer ' + API_KEY,
@@ -34,8 +48,18 @@ function httpRequest(method, urlPath, body, done) {
     options.headers['Content-Length'] = Buffer.byteLength(data);
   }
 
-  var req = transport.request(options, function(res) {
+  var req = transport.request(target, options, function(res) {
     var chunks = [];
+
+    // The connection can drop after the headers; 'end' never fires then, so answer here
+    function incomplete() {
+      var error = new Error('Headscale closed the connection before its response was complete');
+      error.status = 502;
+      callback(error);
+    }
+    res.on('error', incomplete);
+    res.on('close', function() { if (!res.complete) incomplete(); });
+
     res.on('data', function(chunk) { chunks.push(chunk); });
     res.on('end', function() {
       var responseBody = Buffer.concat(chunks).toString();
@@ -53,16 +77,25 @@ function httpRequest(method, urlPath, body, done) {
         return callback(null, null);
       }
 
+      // Only parsing is guarded: an exception thrown by the caller must not be mistaken for bad JSON
+      var parsed;
       try {
-        callback(null, JSON.parse(responseBody));
+        parsed = JSON.parse(responseBody);
       } catch(e) {
-        callback(new Error('Invalid JSON response from Headscale'));
+        return callback(new Error('Invalid JSON response from Headscale'));
       }
+      callback(null, parsed);
     });
   });
 
   req.on('error', function(err) {
-    var error = new Error('Cannot reach Headscale at ' + BASE_URL + ': ' + err.message);
+    // Already answered: this is the socket closing after a timeout or a cut-off response
+    if (settled) return;
+
+    // The internal address and port stay in the server log; the browser only
+    // learns what kind of failure it was
+    console.error('Cannot reach Headscale at ' + BASE_URL + ': ' + err.message);
+    var error = new Error('Cannot reach Headscale (' + (err.code || 'connection error') + '). The server log has the details.');
     error.status = 503;
     callback(error);
   });
@@ -71,7 +104,7 @@ function httpRequest(method, urlPath, body, done) {
     var error = new Error('Request to Headscale timed out');
     error.status = 504;
     callback(error);
-    req.abort();
+    req.destroy();
   });
 
   if (data) req.write(data);
@@ -130,13 +163,6 @@ exports.renameUser = function(id, newName, callback) {
 };
 
 // Pre-auth keys
-exports.listPreAuthKeys = function(user, callback) {
-  apiRequest('GET', '/preauthkey?user=' + encodeURIComponent(user), null, function(err, data) {
-    if (err) return callback(err);
-    callback(null, (data && data.preAuthKeys) || []);
-  });
-};
-
 exports.listAllPreAuthKeys = function(callback) {
   apiRequest('GET', '/preauthkey', null, function(err, data) {
     if (err) return callback(err);
@@ -154,8 +180,9 @@ exports.createPreAuthKey = function(userId, opts, callback) {
   apiRequest('POST', '/preauthkey', body, callback);
 };
 
+// Headscale 0.28 identifies the key by its numeric id; any other field is ignored
 exports.expirePreAuthKey = function(keyId, callback) {
-  apiRequest('POST', '/preauthkey/expire', { key: String(keyId) }, callback);
+  apiRequest('POST', '/preauthkey/expire', { id: String(keyId) }, callback);
 };
 
 // Server version: served at the root, not under /api/v1

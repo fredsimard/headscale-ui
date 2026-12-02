@@ -6,7 +6,7 @@ Web UI for managing a Headscale v0.28.0 instance via its REST API. Runs as a Doc
 
 - Node.js with Express 4 serving a JSON API under `/api`
 - React 19 single-page client built with Vite (plain JavaScript, no router or UI library)
-- Neumorphic design in `client/src/styles.css`, light and dark, Inter from Google Fonts. Highlight colour is neon orange `#FF6115` (`--accent`; use `--accent-text` for small orange text). Focused fields get an orange glow (`--glow`), not a dark stroke
+- Neumorphic design in `client/src/styles.css`, light and dark, Inter bundled with the client through `@fontsource/inter` (no third-party request; the CSP allows fonts and styles from `'self'` only). Highlight colour is neon orange `#FF6115` (`--accent`; use `--accent-text` for small orange text). Focused fields get an orange glow (`--glow`), not a dark stroke
 - bcryptjs for password hashing (pure JS, no native deps)
 - In-memory sessions via express-session
 - All Headscale API calls are server-side (API key never reaches the browser)
@@ -16,10 +16,11 @@ Web UI for managing a Headscale v0.28.0 instance via its REST API. Runs as a Doc
 ```
 app.js                 # Express entry point: security headers, session, /api, static client
 headscale-api.js       # Headscale REST API client (callback-style, uses http module)
-hash-password.js       # CLI: node hash-password.js <password> → bcrypt hash
+hash-password.js       # CLI: node hash-password.js → asks for a password (or reads stdin), prints its bcrypt hash
 prefs-store.js         # Preferences persisted to data/prefs.json
 middleware/auth.js     # Session guard (401 JSON)
-routes/auth.js         # Session, login/logout with in-memory rate limiter
+middleware/login-limiter.js # In-memory sign-in limiter: per client network and overall
+routes/auth.js         # Session, login/logout
 routes/devices.js      # Nodes: list, rename, delete, register by node key
 routes/users.js        # Users: list, create, rename, delete
 routes/preauth.js      # Pre-auth keys: list, create, expire
@@ -77,7 +78,7 @@ All calls go through `headscale-api.js`. The API client uses Node's built-in `ht
 API base path: `/api/v1` (Headscale v0.28.0).
 
 Endpoints used:
-- `GET /node` — list all nodes (includes `forcedTags`, `validTags` for tag display)
+- `GET /node` — list all nodes (includes `tags`, and `aclTags` on the node's pre-auth key, for tag display)
 - `POST /node/:id/rename/:name` — rename a node
 - `DELETE /node/:id` — delete a node
 - `POST /node/register` — register by node key
