@@ -28,7 +28,8 @@ function httpRequest(method, urlPath, body, done) {
   try {
     target = new URL(BASE_URL + urlPath);
   } catch(e) {
-    var invalid = new Error('HEADSCALE_URL is not a valid URL: ' + BASE_URL);
+    console.error('HEADSCALE_URL is not a valid URL: ' + BASE_URL);
+    var invalid = new Error('HEADSCALE_URL is not a valid URL. The server log has the details.');
     invalid.status = 500;
     return callback(invalid);
   }
@@ -88,7 +89,13 @@ function httpRequest(method, urlPath, body, done) {
   });
 
   req.on('error', function(err) {
-    var error = new Error('Cannot reach Headscale at ' + BASE_URL + ': ' + err.message);
+    // Already answered: this is the socket closing after a timeout or a cut-off response
+    if (settled) return;
+
+    // The internal address and port stay in the server log; the browser only
+    // learns what kind of failure it was
+    console.error('Cannot reach Headscale at ' + BASE_URL + ': ' + err.message);
+    var error = new Error('Cannot reach Headscale (' + (err.code || 'connection error') + '). The server log has the details.');
     error.status = 503;
     callback(error);
   });
