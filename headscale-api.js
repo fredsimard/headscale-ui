@@ -154,8 +154,9 @@ exports.createPreAuthKey = function(userId, opts, callback) {
   apiRequest('POST', '/preauthkey', body, callback);
 };
 
+// Headscale 0.28 identifies the key by its numeric id; any other field is ignored
 exports.expirePreAuthKey = function(keyId, callback) {
-  apiRequest('POST', '/preauthkey/expire', { key: String(keyId) }, callback);
+  apiRequest('POST', '/preauthkey/expire', { id: String(keyId) }, callback);
 };
 
 // Server version: served at the root, not under /api/v1

@@ -46,6 +46,10 @@ router.post('/', function(req, res) {
 });
 
 router.post('/:id/expire', function(req, res) {
+  // Headscale reports success for an id that matches no key, so refuse anything that cannot be one
+  if (!/^[1-9]\d*$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid key ID.' });
+  }
   api.expirePreAuthKey(req.params.id, respond(res));
 });
 
