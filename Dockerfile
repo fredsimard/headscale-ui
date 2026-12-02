@@ -28,4 +28,9 @@ EXPOSE 3000
 
 USER node
 
+# Healthy when the public session endpoint answers. It never calls Headscale,
+# so a Headscale outage does not mark this container unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "require('http').get('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/session', function(r) { process.exit(r.statusCode === 200 ? 0 : 1); }).on('error', function() { process.exit(1); });"
+
 CMD ["node", "app.js"]

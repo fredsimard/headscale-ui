@@ -85,6 +85,13 @@ services:
       - TRUST_PROXY=true
     volumes:
       - headscale_ui_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - headscale
     ports:
