@@ -36,6 +36,16 @@ function httpRequest(method, urlPath, body, done) {
 
   var req = transport.request(options, function(res) {
     var chunks = [];
+
+    // The connection can drop after the headers; 'end' never fires then, so answer here
+    function incomplete() {
+      var error = new Error('Headscale closed the connection before its response was complete');
+      error.status = 502;
+      callback(error);
+    }
+    res.on('error', incomplete);
+    res.on('close', function() { if (!res.complete) incomplete(); });
+
     res.on('data', function(chunk) { chunks.push(chunk); });
     res.on('end', function() {
       var responseBody = Buffer.concat(chunks).toString();
@@ -53,11 +63,14 @@ function httpRequest(method, urlPath, body, done) {
         return callback(null, null);
       }
 
+      // Only parsing is guarded: an exception thrown by the caller must not be mistaken for bad JSON
+      var parsed;
       try {
-        callback(null, JSON.parse(responseBody));
+        parsed = JSON.parse(responseBody);
       } catch(e) {
-        callback(new Error('Invalid JSON response from Headscale'));
+        return callback(new Error('Invalid JSON response from Headscale'));
       }
+      callback(null, parsed);
     });
   });
 

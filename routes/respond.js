@@ -9,6 +9,15 @@
 module.exports = function respond(res, shape) {
   return function(err, data) {
     if (err) return res.status(502).json({ error: err.message });
-    res.json(shape ? shape(data) : { ok: true });
+
+    // A mapper that meets data it does not expect must still produce an answer
+    var body;
+    try {
+      body = shape ? shape(data) : { ok: true };
+    } catch(e) {
+      console.error('Unexpected response from Headscale:', e);
+      return res.status(502).json({ error: 'Unexpected response from Headscale.' });
+    }
+    res.json(body);
   };
 };
