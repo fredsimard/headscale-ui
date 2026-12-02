@@ -47,6 +47,12 @@ router.post('/login', loginLimiter, function(req, res) {
     return res.status(500).json({ error: 'Admin password not configured. Set ADMIN_PASSWORD_HASH in .env' });
   }
 
+  // A Secure cookie is never set on a plain-HTTP request: signing in would
+  // appear to work and then bounce back to this screen on the next request
+  if (req.session.cookie.secure && !req.secure) {
+    return res.status(400).json({ error: 'Sign-in needs HTTPS here. Open Headscale UI through its HTTPS address.' });
+  }
+
   // 403 rather than 401: 401 is reserved for "your session has ended"
   if (username !== adminUser || typeof password !== 'string') {
     return res.status(403).json({ error: 'Invalid credentials.' });
