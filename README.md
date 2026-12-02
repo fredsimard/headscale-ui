@@ -47,7 +47,7 @@ Edit `.env` and fill in:
 | `HEADSCALE_API_KEY` | The API key from step 1 |
 | `ADMIN_USERNAME` | Login username (default: `admin`) |
 | `ADMIN_PASSWORD_HASH` | bcrypt hash of your password (see below) |
-| `SESSION_SECRET` | A long random string for session signing |
+| `SESSION_SECRET` | A long random string for session signing, for example the output of `openssl rand -hex 32`. Required: in production the server exits at startup if it is unset or still the example value |
 
 > **Important:** The default port is `8080` but your Headscale may be configured to listen on a different port (e.g., `8443`). Check the `listen_addr` value in your Headscale `config.yaml` to confirm.
 

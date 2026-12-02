@@ -4,6 +4,7 @@ var express = require('express');
 var session = require('express-session');
 var path = require('path');
 var fs = require('fs');
+var crypto = require('crypto');
 
 var authMiddleware = require('./middleware/auth');
 var authRoutes = require('./routes/auth');
@@ -15,6 +16,34 @@ var statusRoutes = require('./routes/status');
 
 var CLIENT_DIR = path.join(__dirname, 'client', 'dist');
 var INDEX_HTML = path.join(CLIENT_DIR, 'index.html');
+
+// Values that ship in this repository, so anyone can know them
+var PLACEHOLDER_SECRETS = ['change-me', 'change-me-to-a-random-string'];
+
+/**
+ * Returns the secret that signs the session cookie.
+ * A missing or example secret is public knowledge. In production the server
+ * refuses to start with one; elsewhere it uses a random secret for this run.
+ * @return Secret string.
+ */
+function sessionSecret() {
+  var secret = process.env.SESSION_SECRET || '';
+
+  if (secret && PLACEHOLDER_SECRETS.indexOf(secret) === -1) {
+    if (secret.length < 32) {
+      console.warn('SESSION_SECRET is shorter than 32 characters. Generate a stronger one with: openssl rand -hex 32');
+    }
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    console.error('SESSION_SECRET is not set or is still the example value. Set it in .env to a random string, for example the output of: openssl rand -hex 32');
+    process.exit(1);
+  }
+
+  console.warn('SESSION_SECRET is not set: using a random secret for this run.');
+  return crypto.randomBytes(32).toString('hex');
+}
 
 var app = express();
 var PORT = process.env.PORT || 3000;
@@ -51,7 +80,7 @@ var apiRouter = express.Router();
 apiRouter.use(express.json());
 
 apiRouter.use(session({
-  secret: process.env.SESSION_SECRET || 'change-me',
+  secret: sessionSecret(),
   resave: false,
   saveUninitialized: false,
   cookie: {
