@@ -31,16 +31,40 @@ router.get('/', function(req, res) {
   res.json(payload());
 });
 
-// Partial update: only the fields present in the body change
+// Accepted fields, each with the test its value must pass
+var FIELDS = {
+  timezone:      function(value) { return ALL_TZ.includes(value); },
+  timeFormat:    function(value) { return TIME_FORMATS.includes(value); },
+  dateFormat:    function(value) { return DATE_FORMATS.includes(value); },
+  theme:         function(value) { return value === 'dark' || value === 'light'; },
+  headscaleFqdn: function(value) { return typeof value === 'string'; },
+};
+
+// Partial update: only the fields present in the body change. An invalid value
+// or a failed write is an error, so the browser never reports a save that did not happen.
 router.put('/', function(req, res) {
   var updates = {};
-  var tz = req.body.timezone;
-  if (tz && ALL_TZ.includes(tz))                  updates.timezone   = tz;
-  if (TIME_FORMATS.includes(req.body.timeFormat)) updates.timeFormat = req.body.timeFormat;
-  if (DATE_FORMATS.includes(req.body.dateFormat)) updates.dateFormat = req.body.dateFormat;
-  if (req.body.theme === 'dark' || req.body.theme === 'light') updates.theme = req.body.theme;
-  if (typeof req.body.headscaleFqdn === 'string') updates.headscaleFqdn = req.body.headscaleFqdn.trim();
-  prefsStore.merge(updates);
+  var invalid = [];
+
+  Object.keys(FIELDS).forEach(function(field) {
+    var value = req.body[field];
+    if (value === undefined) return;
+    if (!FIELDS[field](value)) return invalid.push(field);
+    updates[field] = value.trim();
+  });
+
+  if (invalid.length) {
+    return res.status(400).json({ error: 'Invalid value for: ' + invalid.join(', ') + '.' });
+  }
+
+  if (Object.keys(updates).length) {
+    try {
+      prefsStore.merge(updates);
+    } catch(e) {
+      console.error('Failed to write prefs file:', e.message);
+      return res.status(500).json({ error: 'Preferences could not be saved on the server.' });
+    }
+  }
   res.json(payload());
 });
 

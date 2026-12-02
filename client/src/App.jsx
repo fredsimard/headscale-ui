@@ -83,10 +83,17 @@ export default function App() {
     if (!user) return;
     const load = async () => {
       try {
-        const result = chosenSignedOut.current
-          ? await request('PUT', '/prefs', { theme: document.documentElement.dataset.theme })
-          : await request('GET', '/prefs');
+        let result;
+        if (chosenSignedOut.current) {
+          try {
+            result = await request('PUT', '/prefs', { theme: document.documentElement.dataset.theme });
+          } catch (err) {
+            // The pick could not be saved, but the app must still load
+            notify.error('Theme not saved', err);
+          }
+        }
         chosenSignedOut.current = false;
+        result = result || await request('GET', '/prefs');
         setSettings(result);
         setTheme(result.prefs.theme);
         setStatus(await request('GET', '/status'));
