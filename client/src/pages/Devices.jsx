@@ -269,7 +269,8 @@ export default function Devices({ params, settings }) {
         <Modal title="Rename device" submitLabel="Rename" failureTitle="Rename failed" onClose={close} onSubmit={() => change('POST', `/nodes/${dialog.device.id}/rename`, { newName: form.name.trim() }, 'Device renamed', `${dialog.device.name} is now ${form.name.trim()}.`)}>
           <label className="label">
             New name
-            <input className="field inset" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            {/* The pattern refuses a name made only of spaces, which `required` accepts */}
+            <input className="field inset" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} pattern=".*\S.*" title="Enter a name" required />
           </label>
         </Modal>
       )}

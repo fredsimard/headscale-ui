@@ -2,6 +2,7 @@ var express = require('express');
 var api = require('../headscale-api');
 var respond = require('./respond');
 var maskKey = require('./mask-key');
+var validate = require('./validate');
 
 var router = express.Router();
 
@@ -17,14 +18,21 @@ router.get('/', function(req, res) {
 });
 
 router.post('/register', function(req, res) {
-  api.registerNode(req.body.user, req.body.key, respond(res));
+  var user = validate.text(req.body.user);
+  var key = validate.text(req.body.key);
+  if (!user || !key) return validate.reject(res, 'A user and an Auth ID are required.');
+  api.registerNode(user, key, respond(res));
 });
 
 router.post('/:id/rename', function(req, res) {
-  api.renameNode(req.params.id, req.body.newName, respond(res));
+  var newName = validate.text(req.body.newName);
+  if (!validate.isId(req.params.id)) return validate.reject(res, 'Invalid device ID.');
+  if (!newName) return validate.reject(res, 'A new name is required.');
+  api.renameNode(req.params.id, newName, respond(res));
 });
 
 router.delete('/:id', function(req, res) {
+  if (!validate.isId(req.params.id)) return validate.reject(res, 'Invalid device ID.');
   api.deleteNode(req.params.id, respond(res));
 });
 

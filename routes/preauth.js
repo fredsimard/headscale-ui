@@ -2,6 +2,7 @@ var express = require('express');
 var api = require('../headscale-api');
 var respond = require('./respond');
 var maskKey = require('./mask-key');
+var validate = require('./validate');
 
 var router = express.Router();
 
@@ -20,13 +21,18 @@ router.get('/', function(req, res) {
 });
 
 router.post('/', function(req, res) {
-  var value  = Math.max(parseInt(req.body.expiryValue, 10) || 1, 1);
-  var unit   = req.body.expiryUnit === 'd' ? 'd' : 'h';
-  var ms     = value * (unit === 'd' ? 86400000 : 3600000);
+  var unit = req.body.expiryUnit;
+  if (!validate.isId(req.body.userId)) return validate.reject(res, 'Choose a user for the key.');
+  // The expiry is a whole number of hours or days; nothing is guessed for an invalid one
+  if (!validate.isPositiveInteger(req.body.expiryValue) || (unit !== 'h' && unit !== 'd')) {
+    return validate.reject(res, 'Expiry must be a whole number of hours or days, 1 or more.');
+  }
+
+  var ms     = Number(req.body.expiryValue) * (unit === 'd' ? 86400000 : 3600000);
   var expiry = new Date(Date.now() + ms);
 
   if (isNaN(expiry.getTime())) {
-    return res.status(400).json({ error: 'Expiry is too large.' });
+    return validate.reject(res, 'Expiry is too large.');
   }
 
   api.createPreAuthKey(req.body.userId, {
@@ -47,9 +53,7 @@ router.post('/', function(req, res) {
 
 router.post('/:id/expire', function(req, res) {
   // Headscale reports success for an id that matches no key, so refuse anything that cannot be one
-  if (!/^[1-9]\d*$/.test(req.params.id)) {
-    return res.status(400).json({ error: 'Invalid key ID.' });
-  }
+  if (!validate.isId(req.params.id)) return validate.reject(res, 'Invalid key ID.');
   api.expirePreAuthKey(req.params.id, respond(res));
 });
 
