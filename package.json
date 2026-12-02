@@ -1,6 +1,6 @@
 {
   "name": "headscale-ui",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Web UI for managing a Headscale instance",
   "main": "app.js",
   "scripts": {
