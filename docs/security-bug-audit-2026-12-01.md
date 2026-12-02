@@ -1,5 +1,7 @@
 # Security and bug audit — 2026-12-01
 
+> **Status, 2026-12-01:** every finding below has been fixed or resolved on branch `docs/security-audit/2026-12-01`; see [Fix status](#fix-status). The findings are kept as written at audit time, and file locations refer to the audited commit `90d125e`, not to the fixed code.
+
 ## Scope and method
 
 - Reviewed commit `90d125e` (branch `master`, clean worktree). Every served source file was read in full: `app.js`, `headscale-api.js`, `prefs-store.js`, `hash-password.js`, `middleware/`, `routes/`, `client/src/` (except CSS rules), `Dockerfile`, `docker-compose.yml`, `Caddyfile.example`, `.env.example`, `README.md`.
@@ -26,6 +28,48 @@ graph LR
     U -->|Bearer API key, HTTP 8080| H[headscale]
     A -.->|V1: 8080 and 9090 published on 0.0.0.0| H
 ```
+
+## Fix status
+
+One commit per finding, in the order they were fixed. "Notes" says where the fix differs from the one proposed in the finding, or what was left out on purpose.
+
+| ID | Status | Commit | Notes |
+|---|---|---|---|
+| S1 | Fixed | `7c684a3`, `f9388a5` | Buckets live in a `Map`, keyed by IPv4 address or IPv6 /64, with one shared bucket for anything that is not an address. An overall limit of 100 attempts per 15 minutes does not depend on client data. The README no longer publishes port 3000 on all interfaces. Accepted trade-off: attempts from about ten networks pause sign-in for everyone until the window ends; open sessions keep working. |
+| S2 | Fixed | `c2f8981` | A successful sign-in clears that client's bucket; buckets are bounded and swept. Attempts are still counted before the password check, on purpose, so parallel requests cannot slip past. The overall limit is a pause, not the progressive delay first proposed: a delay does not bound parallel guessing. |
+| S3 | Fixed | `0d44539` | Breaking change: in production the server exits when the secret is unset or a placeholder. A custom secret shorter than 32 characters only warns, so a working deployment is not stopped. |
+| S4 | Fixed | `47276cf` | |
+| S5 | Fixed | `0c6c6cb` | Hidden prompt, asked twice, or standard input. The argument form still works, with a warning. |
+| S6 | Fixed | `2f69bdb` | `express` 4.22.3 and `qs` 6.16.2; `npm audit` reports 0 vulnerabilities. |
+| S7 | Fixed, one item left | `ce0aad1`, `b108c09`, `ad9ed09`, `73a5e60` | Headers; internal address kept out of browser errors; container hardening and health check; Inter bundled through `@fontsource/inter`, Google removed from the page and the CSP. Not done: pinning `caddy:latest`, a service outside this project. |
+| V1 | Checked: not exposed | none | The operator tested from outside the server: ports 3000 and 9090 do not accept connections. Port 8080 was not tested. |
+| V2 | Confirmed and fixed | `4455f5a` | Reproduced with Docker Compose 5.8.1: an unquoted hash reached the container as `$2b$12`. The hash is now single-quoted in the examples, and a damaged hash is reported at start-up and at sign-in. |
+| B1 | Fixed | `c208b5e` | |
+| B2 | Fixed | `f9388a5` | Sign-in over plain HTTP answers 400 with an explanation; README corrected. |
+| B3 | Fixed | `42683fc` | |
+| B4 | Fixed | `538a380` | User names are checked for presence only; Headscale applies its own naming rules. |
+| B5 | Fixed | `4d91af0` | |
+| B6 | Fixed | `be54bc7` | |
+| B7 | Fixed | `2074f10` | |
+| B8 | Fixed | `9d7a81f` | Adds a "Try again" card and an error-boundary card: the only status shown outside the notification stack, and only when the app cannot render. |
+| B9 | Fixed in the key form | `d389a6c` | The register dialog still sends a user name, because Headscale's register call takes one; labels show the ID when names clash. |
+| B10 | Fixed | `9e70975` | Signal handlers in `app.js`. |
+| B11 | Fixed | `7eb33b9` | The device list reloads every 30 s while the tab is visible. |
+| B12 | Fixed | `8b7110a` | |
+| B13 | Done, three items left on purpose | `5694267` | Left: the unused `headscaleFqdn` preference (a product decision), the legacy `views/` and `public/` trees, and `headscale-ui.md`. |
+| B14 | Warning fixed | `c7a2724` | The key deletion is an upstream defect: it goes away with a Headscale release that contains the fix. |
+
+Other changes on the branch:
+
+- `341155b`: `.` and `..` are refused as device and user names, in the rename routes and in the Headscale client. After `5694267` switched to the WHATWG `URL` class, renaming to `..` sent the request one path level up. It needed a signed-in admin and reached no Headscale endpoint.
+- `63bedd6`: a workflow that builds the image and publishes it to ghcr.io. Not an audit finding.
+
+Verification after the fixes:
+
+- Every server-side change was exercised through its route handler against a fake Headscale on loopback, before and after where that was meaningful.
+- The Docker image was built from the branch: Vite compiled all 54 client modules without warnings, and the built page has no inline code and no third-party host.
+- The built image passed a smoke test with the compose hardening flags, the real libraries and a fake Headscale on a private Docker network: start-up guards, sign-in and cookie attributes, the limiter, key expiry by `id`, request validation, preferences on the read-only file system, the health check, behaviour with Headscale down, restart, and shutdown.
+- Not done: the UI was not viewed in a browser, and nothing was run against a real Headscale.
 
 ## Security findings
 
@@ -104,11 +148,15 @@ The `headscale` service publishes `0.0.0.0:8080` (control plane and REST API ove
 
 Check: from an outside host, request `http://<server>:9090/metrics` and `http://<server>:8080/health`. If either answers, bind the ports to `127.0.0.1` or remove the mappings and let Caddy be the only entry point. This service is outside the part of the compose file this project owns, so it is flagged for the operator.
 
+Result, 2026-12-01: the operator ran the check from outside the server. Port 9090 refused the connection and port 3000 timed out, so neither is exposed. Port 8080 was not tested.
+
 ### V2 — bcrypt hash and `$` interpolation in `env_file`
 
 Docker Compose applies `$VAR` interpolation to unquoted and double-quoted values in files loaded through `env_file`. In `ADMIN_PASSWORD_HASH=$2b$12$<salt+hash>`, `$2b` and `$12` are not valid variable names and are kept, but the third segment usually starts with a letter and is then replaced by an empty string up to the first `.` or `/`. The mangled hash makes every login fail with "Invalid credentials" (it fails closed; bcryptjs rejects a hash that is not 60 characters). The npm `dotenv` loader used by `npm start` does not interpolate, so local runs are unaffected.
 
 Check: inside the running container, confirm the variable is 60 characters long. Fix: single-quote the value in `.env.example` and say so in README step 4; single quotes are literal for both Compose and `dotenv`.
+
+Result, 2026-12-01: confirmed with Docker Compose 5.8.1 and a made-up hash. Unquoted or double-quoted, the container received `$2b$12`; single-quoted, it received the full value. Fixed in `4455f5a`.
 
 ## Bugs
 
@@ -227,6 +275,6 @@ Fix: correct the dialog text so the admin knows both facts before confirming. Th
 
 ## Limits of this audit
 
-- No dynamic testing, so findings that rest on library or upstream behaviour (B1, B2, V1, V2) say so.
+- No dynamic testing during the audit itself, so findings that rest on library or upstream behaviour (B1, B2, V1, V2) say so. The fixes were tested afterwards; see [Fix status](#fix-status).
 - The dev-only Vite toolchain was checked for advisories only.
 - The audit skill's scripted multi-agent workflow and validators were not available in this environment; its evidence rules (a named boundary and result for every finding, severity only for confirmed items, independent re-verification) were applied by hand. This is a single pass and does not prove the absence of other defects.
