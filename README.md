@@ -57,10 +57,10 @@ Run this on any machine with Node.js installed:
 
 ```bash
 npm install
-node hash-password.js 'your-secure-password'
+node hash-password.js
 ```
 
-Paste the output into `ADMIN_PASSWORD_HASH` in your `.env` file.
+Type the password when asked (it is not shown, and is asked twice), then paste the output into `ADMIN_PASSWORD_HASH` in your `.env` file. Passing the password as an argument still works, but it is then saved in your shell history.
 
 ### 5. Merge the docker-compose.yml
 

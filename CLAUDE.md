@@ -16,7 +16,7 @@ Web UI for managing a Headscale v0.28.0 instance via its REST API. Runs as a Doc
 ```
 app.js                 # Express entry point: security headers, session, /api, static client
 headscale-api.js       # Headscale REST API client (callback-style, uses http module)
-hash-password.js       # CLI: node hash-password.js <password> → bcrypt hash
+hash-password.js       # CLI: node hash-password.js → asks for a password (or reads stdin), prints its bcrypt hash
 prefs-store.js         # Preferences persisted to data/prefs.json
 middleware/auth.js     # Session guard (401 JSON)
 middleware/login-limiter.js # In-memory sign-in limiter: per client network and overall
