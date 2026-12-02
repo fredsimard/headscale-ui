@@ -48,6 +48,9 @@ function sessionSecret() {
 var app = express();
 var PORT = process.env.PORT || 3000;
 
+// Do not advertise the framework in every response
+app.disable('x-powered-by');
+
 /**
  * Sets the security headers on every response.
  * @param req Request. @param res Response. @param next Continuation.
@@ -62,8 +65,18 @@ app.use(function securityHeaders(req, res, next) {
     "script-src 'self'; " +
     "style-src 'self' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com; " +
-    "img-src 'self' data:"
+    "img-src 'self' data:; " +
+    // Not covered by default-src: no plugins, no <base> to another site,
+    // no form posting elsewhere, no framing (the CSP form of X-Frame-Options)
+    "object-src 'none'; " +
+    "base-uri 'self'; " +
+    "form-action 'self'; " +
+    "frame-ancestors 'none'"
   );
+  // Only meaningful over HTTPS: tells the browser to refuse plain HTTP for this host from now on
+  if (req.secure) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  }
   next();
 });
 
