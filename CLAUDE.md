@@ -19,7 +19,8 @@ headscale-api.js       # Headscale REST API client (callback-style, uses http mo
 hash-password.js       # CLI: node hash-password.js <password> → bcrypt hash
 prefs-store.js         # Preferences persisted to data/prefs.json
 middleware/auth.js     # Session guard (401 JSON)
-routes/auth.js         # Session, login/logout with in-memory rate limiter
+middleware/login-limiter.js # In-memory sign-in limiter: per client network and overall
+routes/auth.js         # Session, login/logout
 routes/devices.js      # Nodes: list, rename, delete, register by node key
 routes/users.js        # Users: list, create, rename, delete
 routes/preauth.js      # Pre-auth keys: list, create, expire
