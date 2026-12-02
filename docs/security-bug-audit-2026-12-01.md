@@ -15,7 +15,7 @@ No critical or high severity vulnerability was found. The authentication gate, C
 | Class | Critical | High | Medium | Low | Info |
 |---|---|---|---|---|---|
 | Security | 0 | 0 | 1 | 4 | 2 |
-| Bugs | 0 | 1 | 1 | 10 | 1 |
+| Bugs | 0 | 1 | 2 | 10 | 1 |
 | Needs validation | 2 items, no severity | | | | |
 
 ```mermaid
@@ -127,6 +127,7 @@ Check: inside the running container, confirm the variable is 60 characters long.
 | B11 | Low | "Live node status" is fetched once and never refreshed | `client/src/pages/Devices.jsx:202`, `client/src/hooks.js:26-28` |
 | B12 | Low | If key creation returns no key, the UI reports success and shows nothing | `routes/preauth.js:36-45`, `client/src/pages/Keys.jsx:80` |
 | B13 | Info | Dead code, deprecated APIs and stale documentation | several |
+| B14 | Medium | Delete-user warning is wrong; Headscale v0.28.0 deletes every pre-auth key with a user | `client/src/pages/Users.jsx:126` |
 
 ### B1 — Expire sends the wrong field (High)
 
@@ -206,7 +207,12 @@ Fix: answer 502 when no key is found in the response.
 - Deprecated Node APIs: `url.parse` and `req.abort()` in `headscale-api.js` (use `new URL()` and `req.destroy()`).
 - Stale documentation: `CLAUDE.md` says nodes carry `forcedTags` and `validTags`, but v0.28.0 has a single `tags` field (the code is correct); `headscale-ui.md` still describes the original EJS and Bootstrap design; the Preferences page calls `America/Toronto` the "Server default" although it is a hard-coded constant.
 - Legacy `views/` and `public/` are unreachable and can be deleted.
-- The delete-user dialog (`client/src/pages/Users.jsx:126`) says the user's devices and keys are removed too; Headscale is understood to refuse deleting a user that still has nodes, so the text is probably wrong. Not verified against upstream.
+
+### B14 — Delete-user warning is wrong, and v0.28.0 deletes every pre-auth key (Medium)
+
+Added on 2026-12-01 after the first version of this report, while fixing B13. The delete-user dialog said the user's devices and keys are removed too. In Headscale v0.28.0, `DestroyUser` refuses a user that still has nodes ("user not empty: node(s) found") and then destroys the result of an unfiltered `ListPreAuthKeys`, which is every pre-auth key in the database, including other users' keys. Upstream `main` filters by user. Confirmed in the upstream source at tag `v0.28.0`; not exercised against a live server.
+
+Fix: correct the dialog text so the admin knows both facts before confirming. The key loss itself is an upstream defect that goes away with a Headscale release containing the fix.
 
 ## Controls verified
 
