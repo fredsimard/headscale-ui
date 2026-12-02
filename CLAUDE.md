@@ -6,7 +6,7 @@ Web UI for managing a Headscale v0.28.0 instance via its REST API. Runs as a Doc
 
 - Node.js with Express 4 serving a JSON API under `/api`
 - React 19 single-page client built with Vite (plain JavaScript, no router or UI library)
-- Neumorphic design in `client/src/styles.css`, light and dark, Inter from Google Fonts. Highlight colour is neon orange `#FF6115` (`--accent`; use `--accent-text` for small orange text). Focused fields get an orange glow (`--glow`), not a dark stroke
+- Neumorphic design in `client/src/styles.css`, light and dark, Inter bundled with the client through `@fontsource/inter` (no third-party request; the CSP allows fonts and styles from `'self'` only). Highlight colour is neon orange `#FF6115` (`--accent`; use `--accent-text` for small orange text). Focused fields get an orange glow (`--glow`), not a dark stroke
 - bcryptjs for password hashing (pure JS, no native deps)
 - In-memory sessions via express-session
 - All Headscale API calls are server-side (API key never reaches the browser)

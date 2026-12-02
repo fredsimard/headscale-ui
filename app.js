@@ -63,8 +63,8 @@ app.use(function securityHeaders(req, res, next) {
   res.setHeader('Content-Security-Policy',
     "default-src 'self'; " +
     "script-src 'self'; " +
-    "style-src 'self' https://fonts.googleapis.com; " +
-    "font-src 'self' https://fonts.gstatic.com; " +
+    "style-src 'self'; " +
+    "font-src 'self'; " +
     "img-src 'self' data:; " +
     // Not covered by default-src: no plugins, no <base> to another site,
     // no form posting elsewhere, no framing (the CSP form of X-Frame-Options)
