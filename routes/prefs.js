@@ -4,7 +4,9 @@ var prefsStore = require('../prefs-store');
 var router = express.Router();
 
 var SERVER_TZ    = 'America/Toronto';
-var ALL_TZ       = Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [SERVER_TZ];
+// The runtime's list holds regional zones only, so UTC is added by hand
+var ALL_TZ       = ['UTC'].concat(Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : [SERVER_TZ])
+  .filter(function(zone, index, zones) { return zones.indexOf(zone) === index; });
 var TIME_FORMATS = ['12h', '24h'];
 var DATE_FORMATS = ['long', 'medium', 'short', 'relative'];
 
