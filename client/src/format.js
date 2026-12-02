@@ -25,6 +25,20 @@ export function isPast(value) {
 }
 
 /**
+ * Names a user in a picker. Headscale allows users with the same name, or with
+ * none, across identity providers; those get their ID appended so they can be told apart.
+ * @param user User from the API.
+ * @param all Every user offered in the same picker.
+ * @return Label such as "alice" or "alice (ID 7)".
+ */
+export function userLabel(user, all) {
+  const base = (u) => u.name || u.displayName || u.email || 'Unnamed user';
+  const name = base(user);
+  const shared = all.filter((u) => base(u) === name).length > 1;
+  return shared || !user.name ? `${name} (ID ${user.id})` : name;
+}
+
+/**
  * Describes a past date relative to now.
  * @param date A date that is not in the future.
  * @return Text such as "2 days and 3 hours ago".

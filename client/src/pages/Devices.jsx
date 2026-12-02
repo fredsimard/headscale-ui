@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { request } from '../api.js';
 import { notify } from '../notifications.js';
 import { copyWithNotice } from '../clipboard.js';
-import { formatDate, isPast, isRealDate } from '../format.js';
+import { formatDate, isPast, isRealDate, userLabel } from '../format.js';
 import { sortBy, useResource, useSort } from '../hooks.js';
 import Icon from '../components/Icon.jsx';
 import Link from '../components/Link.jsx';
@@ -165,7 +165,9 @@ export default function Devices({ params, settings }) {
   );
   const userList = users.data?.users || [];
   // The list may still be loading when the dialog opens, so fall back to the first user at render time
-  const regUser = (userList.find((u) => u.name === form.user) || userList[0])?.name || '';
+  // `form.user` holds the chosen user's ID, but Headscale registers a device by user name
+  const regSelected = userList.find((u) => String(u.id) === form.user) || userList[0];
+  const regUser = regSelected?.name || '';
   const activeKeys = keys.data?.keys.filter((k) => !isPast(k.expiration) && (k.reusable || !k.used)).length;
 
   /**
@@ -248,8 +250,8 @@ export default function Devices({ params, settings }) {
         <Modal title="Register device" submitLabel="Register" failureTitle="Registration failed" onClose={close} onSubmit={() => change('POST', '/nodes/register', { user: regUser, key: form.key.trim() }, 'Device registered', `The new device belongs to ${regUser}.`)}>
           <label className="label">
             User
-            <select className="field inset" value={regUser} onChange={(e) => setForm({ ...form, user: e.target.value })} required>
-              {userList.map((u) => <option key={u.id} value={u.name}>{u.name}</option>)}
+            <select className="field inset" value={regSelected ? String(regSelected.id) : ''} onChange={(e) => setForm({ ...form, user: e.target.value })} required>
+              {userList.map((u) => <option key={u.id} value={u.id}>{userLabel(u, userList)}</option>)}
             </select>
             {userList.length === 0 && (
               <span className="sub">
